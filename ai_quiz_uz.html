@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI: Kelajak sari qadam yoki xavf?</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #08090f;
+    --surface: #10121c;
+    --card: #14172a;
+    --border: #1e2240;
+    --accent: #00e5ff;
+    --accent2: #7c3aed;
+    --text: #e8eaf6;
+    --text-dim: #6b7280;
+    --correct: #10b981;
+    --wrong: #ef4444;
+    --radius: 16px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .orb { position: fixed; border-radius: 50%; filter: blur(90px); pointer-events: none; z-index: 0; }
+  .orb-1 { width: 400px; height: 400px; background: rgba(124,58,237,0.13); top: -120px; left: -80px; }
+  .orb-2 { width: 280px; height: 280px; background: rgba(0,229,255,0.08); bottom: 80px; right: -60px; }
+
+  .container { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  .header { text-align: center; margin-bottom: 2.5rem; animation: fadeUp 0.8s ease both; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(0,229,255,0.08); border: 1px solid rgba(0,229,255,0.2);
+    border-radius: 100px; padding: 6px 16px; font-size: 12px;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent);
+    margin-bottom: 1.25rem; font-weight: 500;
+  }
+  .badge-dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; animation: pulse 2s ease infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(1.5)} }
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.7rem, 5vw, 2.6rem);
+    font-weight: 800; line-height: 1.15; margin-bottom: 0.7rem;
+    background: linear-gradient(135deg, #fff 30%, var(--accent) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  }
+  .subtitle { color: var(--text-dim); font-size: 0.95rem; font-weight: 300; }
+
+  .schema {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1.25rem 1.5rem;
+    margin-bottom: 2rem; animation: fadeUp 0.8s 0.15s ease both;
+  }
+  .schema-label {
+    font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--text-dim); margin-bottom: 0.75rem; font-weight: 500;
+  }
+  .schema-svg { width: 100%; height: auto; display: block; }
+
+  .progress-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-dim); margin-bottom: 0.6rem; animation: fadeUp 0.8s 0.25s ease both; }
+  .progress-bar { background: var(--border); border-radius: 100px; height: 3px; margin-bottom: 1.75rem; overflow: hidden; animation: fadeUp 0.8s 0.25s ease both; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); border-radius: 100px; transition: width 0.6s cubic-bezier(0.4,0,0.2,1); }
+
+  .question-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.75rem; margin-bottom: 1rem; animation: fadeUp 0.45s ease both; }
+  .q-number { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.6rem; font-weight: 500; }
+  .q-text { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 600; line-height: 1.55; color: var(--text); }
+
+  .options { display: flex; flex-direction: column; gap: 0.65rem; }
+  .option {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 0.9rem 1.1rem; cursor: pointer; display: flex; align-items: center; gap: 0.9rem;
+    transition: all 0.2s ease; font-size: 0.92rem; color: var(--text);
+    text-align: left; width: 100%; font-family: 'DM Sans', sans-serif; position: relative; overflow: hidden;
+  }
+  .option::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,229,255,0.05), transparent); opacity: 0; transition: opacity 0.2s; }
+  .option:hover:not(:disabled)::before { opacity: 1; }
+  .option:hover:not(:disabled) { border-color: rgba(0,229,255,0.25); transform: translateX(3px); }
+  .option:disabled { cursor: default; }
+  .opt-letter { width: 30px; height: 30px; border-radius: 7px; background: var(--border); display: flex; align-items: center; justify-content: center; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 12px; flex-shrink: 0; transition: all 0.3s; color: var(--text-dim); }
+  .option.correct { border-color: var(--correct); background: rgba(16,185,129,0.07); }
+  .option.correct .opt-letter { background: var(--correct); color: #fff; }
+  .option.wrong { border-color: var(--wrong); background: rgba(239,68,68,0.07); }
+  .option.wrong .opt-letter { background: var(--wrong); color: #fff; }
+
+  .explanation { background: rgba(0,229,255,0.04); border: 1px solid rgba(0,229,255,0.13); border-radius: 12px; padding: 1rem 1.1rem; margin-top: 0.9rem; font-size: 0.88rem; line-height: 1.65; color: #a0b0c8; display: none; animation: fadeUp 0.4s ease both; }
+  .explanation.show { display: block; }
+  .explanation strong { color: var(--accent); font-weight: 500; }
+
+  .btn-next { display: none; margin-top: 1.25rem; width: 100%; padding: 0.95rem; background: linear-gradient(135deg, var(--accent2), var(--accent)); border: none; border-radius: 12px; color: #fff; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; cursor: pointer; letter-spacing: 0.03em; transition: opacity 0.2s, transform 0.2s; }
+  .btn-next:hover { opacity: 0.88; transform: translateY(-1px); }
+  .btn-next.show { display: block; }
+
+  .result-screen { display: none; text-align: center; animation: fadeUp 0.6s ease both; }
+  .result-screen.show { display: block; }
+  .score-ring { width: 150px; height: 150px; margin: 0 auto 1.25rem; position: relative; }
+  .score-ring svg { transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: var(--border); stroke-width: 8; }
+  .ring-fill { fill: none; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 408; stroke-dashoffset: 408; transition: stroke-dashoffset 1.4s cubic-bezier(0.4,0,0.2,1); }
+  .score-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .score-big { font-family: 'Syne', sans-serif; font-size: 2.2rem; font-weight: 800; color: var(--text); }
+  .score-sub { font-size: 11px; color: var(--text-dim); }
+  .result-msg { font-family: 'Syne', sans-serif; font-size: 1.3rem; font-weight: 700; margin-bottom: 0.4rem; }
+  .result-sub { color: var(--text-dim); font-size: 0.92rem; margin-bottom: 2rem; line-height: 1.5; max-width: 420px; margin-left: auto; margin-right: auto; }
+  .btn-restart { padding: 0.85rem 2.2rem; background: transparent; border: 1px solid var(--accent); border-radius: 12px; color: var(--accent); font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.95rem; cursor: pointer; transition: all 0.2s; letter-spacing: 0.03em; }
+  .btn-restart:hover { background: rgba(0,229,255,0.08); transform: translateY(-2px); }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="container">
+
+  <div class="header">
+    <div class="badge"><span class="badge-dot"></span>Talabalar uchun · Interaktiv test</div>
+    <h1>Sun'iy Intellekt:<br>Kelajak sari qadam yoki xavf?</h1>
+    <p class="subtitle">5 savol · Har bir javobdan so'ng tushuntirish</p>
+  </div>
+
+  <div class="schema">
+    <div class="schema-label">AI ekotizimi — sxema</div>
+    <svg class="schema-svg" viewBox="0 0 680 210" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="#00e5ff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+        <marker id="b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+      </defs>
+      <!-- Center -->
+      <rect x="265" y="75" width="150" height="60" rx="12" fill="#1a1f3a" stroke="#00e5ff" stroke-width="1.5"/>
+      <text x="340" y="101" text-anchor="middle" fill="#00e5ff" font-family="Syne,sans-serif" font-size="11" font-weight="700">SUN'IY</text>
+      <text x="340" y="118" text-anchor="middle" fill="#00e5ff" font-family="Syne,sans-serif" font-size="11" font-weight="700">INTELLEKT</text>
+      <!-- Left inputs -->
+      <rect x="28" y="18" width="118" height="40" rx="9" fill="#131628" stroke="#7c3aed" stroke-width="1"/>
+      <text x="87" y="36" text-anchor="middle" fill="#a78bfa" font-family="DM Sans,sans-serif" font-size="11" font-weight="500">Ma'lumotlar</text>
+      <text x="87" y="51" text-anchor="middle" fill="#6d5ac4" font-family="DM Sans,sans-serif" font-size="10">Big Data</text>
+      <rect x="28" y="85" width="118" height="40" rx="9" fill="#131628" stroke="#7c3aed" stroke-width="1"/>
+      <text x="87" y="103" text-anchor="middle" fill="#a78bfa" font-family="DM Sans,sans-serif" font-size="11" font-weight="500">Algoritm</text>
+      <text x="87" y="118" text-anchor="middle" fill="#6d5ac4" font-family="DM Sans,sans-serif" font-size="10">Machine Learning</text>
+      <rect x="28" y="152" width="118" height="40" rx="9" fill="#131628" stroke="#7c3aed" stroke-width="1"/>
+      <text x="87" y="170" text-anchor="middle" fill="#a78bfa" font-family="DM Sans,sans-serif" font-size="11" font-weight="500">Hisoblash kuchi</text>
+      <text x="87" y="185" text-anchor="middle" fill="#6d5ac4" font-family="DM Sans,sans-serif" font-size="10">GPU / Cloud</text>
+      <!-- Left arrows -->
+      <line x1="146" y1="38" x2="263" y2="90" stroke="#7c3aed" stroke-width="1" marker-end="url(#b)" opacity="0.7"/>
+      <line x1="146" y1="105" x2="263" y2="105" stroke="#7c3aed" stroke-width="1" marker-end="url(#b)" opacity="0.7"/>
+      <line x1="146" y1="172" x2="263" y2="120" stroke="#7c3aed" stroke-width="1" marker-end="url(#b)" opacity="0.7"/>
+      <!-- Right outputs -->
+      <rect x="534" y="18" width="118" height="40" rx="9" fill="#131628" stroke="#10b981" stroke-width="1"/>
+      <text x="593" y="36" text-anchor="middle" fill="#6ee7b7" font-family="DM Sans,sans-serif" font-size="11" font-weight="500">Tibbiyot</text>
+      <text x="593" y="51" text-anchor="middle" fill="#059669" font-family="DM Sans,sans-serif" font-size="10">Erta tashxis</text>
+      <rect x="534" y="85" width="118" height="40" rx="9" fill="#131628" stroke="#f59e0b" stroke-width="1"/>
+      <text x="593" y="103" text-anchor="middle" fill="#fcd34d" font-family="DM Sans,sans-serif" font-size="11" font-weight="500">Ta'lim</text>
+      <text x="593" y="118" text-anchor="middle" fill="#d97706" font-family="DM Sans,sans-serif" font-size="10">Shaxsiy o'rganish</text>
+      <rect x="534" y="152" width="118" height="40" rx="9" fill="#131628" stroke="#ef4444" stroke-width="1"/>
+      <text x="593" y="170" text-anchor="middle" fill="#fca5a5" font-family="DM Sans,sans-serif" font-size="11" font-weight="500">Xavflar</text>
+      <text x="593" y="185" text-anchor="middle" fill="#dc2626" font-family="DM Sans,sans-serif" font-size="10">Deepfake, noto'g'ri info</text>
+      <!-- Right arrows -->
+      <line x1="415" y1="90" x2="532" y2="38" stroke="#00e5ff" stroke-width="1" marker-end="url(#a)" opacity="0.55"/>
+      <line x1="415" y1="105" x2="532" y2="105" stroke="#00e5ff" stroke-width="1" marker-end="url(#a)" opacity="0.55"/>
+      <line x1="415" y1="120" x2="532" y2="172" stroke="#00e5ff" stroke-width="1" marker-end="url(#a)" opacity="0.55"/>
+    </svg>
+  </div>
+
+  <div class="progress-label">
+    <span id="prog-text">Savol 1 / 5</span>
+    <span id="prog-score">Ball: 0</span>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:20%"></div></div>
+
+  <div id="quiz-area"></div>
+
+  <div class="result-screen" id="result-screen">
+    <div class="score-ring">
+      <svg width="150" height="150" viewBox="0 0 150 150">
+        <defs>
+          <linearGradient id="rg" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#7c3aed"/>
+            <stop offset="100%" stop-color="#00e5ff"/>
+          </linearGradient>
+        </defs>
+        <circle class="ring-bg" cx="75" cy="75" r="65"/>
+        <circle class="ring-fill" id="ring-fill" cx="75" cy="75" r="65" stroke="url(#rg)"/>
+      </svg>
+      <div class="score-text">
+        <div class="score-big" id="final-score">0/5</div>
+        <div class="score-sub">natija</div>
+      </div>
+    </div>
+    <div class="result-msg" id="result-msg"></div>
+    <p class="result-sub" id="result-sub"></p>
+    <button class="btn-restart" onclick="restartQuiz()">↺ Qayta boshlash</button>
+  </div>
+
+</div>
+<script>
+const questions = [
+  {
+    q: "Sun'iy intellekt (AI) asosan qanday tamoyil asosida ishlaydi?",
+    opts: [
+      "U insonlar singari his-tuyg'ularga ega bo'lgan holda qaror qabul qiladi",
+      "Katta hajmdagi ma'lumotlardan naqshlarni o'rganib, bashorat qiladi",
+      "Faqat oldindan yozilgan buyruqlarni so'zsiz bajaradi",
+      "Internet orqali boshqa kompyuterlardan doimo yordam so'raydi"
+    ],
+    correct: 1,
+    explain: "<strong>To'g'ri!</strong> AI — ayniqsa mashinali o'rganish (ML) — katta ma'lumotlar (Big Data) to'plamlarini tahlil qilib, naqsh va qonuniyatlarni topadi hamda yangi vaziyatlarda bashorat qiladi. His-tuyg'u yoki mustaqil ong mavjud emas."
+  },
+  {
+    q: "ChatGPT kabi til modellari (LLM) qanday turdagi xavf tug'dirishi mumkin?",
+    opts: [
+      "Ular har doim to'liq va ishonchli ma'lumot beradi",
+      "Ular faqat ingliz tilida ishlaydi, boshqa tillar uchun xavfsiz",
+      "Noto'g'ri yoki uydirma ma'lumot (gallyutsinatsiya) tarqatishi mumkin",
+      "Ular faqat rasmiy hukumat saytlaridan ma'lumot oladi"
+    ],
+    correct: 2,
+    explain: "<strong>To'g'ri!</strong> LLMlar ba'zan ishonchli ko'ringan, ammo butunlay noto'g'ri faktlar yaratadi — bu hodisa <em>gallyutsinatsiya</em> deyiladi. Shuning uchun muhim qarorlar uchun AI javoblarini har doim tekshirib ko'rish zarur."
+  },
+  {
+    q: "Deepfake texnologiyasi nimani anglatadi va asosiy xavfi nima?",
+    opts: [
+      "Bu dasturiy xato bo'lib, kompyuterni sekinlashtiradi",
+      "Bu AI yordamida yaratilgan soxta video/audio bo'lib, dezinformatsiya tarqatishi mumkin",
+      "Bu faqat o'yin-kulgi uchun ishlatiladigan zararsiz ilova",
+      "Bu bulut xotira texnologiyasining yangi turi"
+    ],
+    correct: 1,
+    explain: "<strong>To'g'ri!</strong> Deepfake — neyron tarmoqlar yordamida real ko'rinishli soxta videolar yaratish texnologiyasi. Ular siyosiy manipulyatsiya va firibgarlik uchun ishlatilishi mumkin. Media savodxonligi bu xavfga qarshi eng yaxshi mudofaa."
+  },
+  {
+    q: "AI tibbiyotda qanday ijobiy o'zgarishlar olib kelmoqda?",
+    opts: [
+      "AI shifokorlarni butunlay almashtirib, xarajatlarni nolga tushirmoqda",
+      "AI faqat kasalxona buxgalteriya ishlarini avtomatlashtirib bermoqda",
+      "AI rentgen va MRT tahlilida kasalliklarni ertaroq va aniqroq aniqlashga yordam bermoqda",
+      "AI faqat dori narxlarini hisoblash uchun ishlatilmoqda"
+    ],
+    correct: 2,
+    explain: "<strong>To'g'ri!</strong> AI tibbiy tasvir tahlilida (radiology, pathology) yordam beradi: saraton va ko'z kasalliklarini ertaroq aniqlaydi. Google Health va DeepMind bu sohada sezilarli yutuqlarga erishmoqda."
+  },
+  {
+    q: "Sun'iy intellektning axloqiy muammolari (AI ethics) orasida qaysi biri eng ko'p muhokama qilinadi?",
+    opts: [
+      "AIning qanday qilib tezroq internet tezligini oshirishi",
+      "AIning yangi musiqa uslublarini ixtiro qilish qobiliyati",
+      "Algoritmik tarafkashlik (bias) va shaxsiy ma'lumotlar xavfsizligi",
+      "AIning qog'oz va printer siyohini tejash imkoniyati"
+    ],
+    correct: 2,
+    explain: "<strong>To'g'ri!</strong> AI tizimlari noto'g'ri ma'lumotlar asosida o'qitilsa, kamsituvchi qarorlar qabul qilishi mumkin (algoritmik tarafkashlik). Bundan tashqari, katta hajmdagi shaxsiy ma'lumotlar yig'ilishi maxfiylik xavfini keltirib chiqaradi."
+  }
+];
+
+let current = 0, score = 0, answered = false;
+
+function renderQuestion() {
+  answered = false;
+  const q = questions[current];
+  const L = ['A','B','C','D'];
+  const optsHTML = q.opts.map((o, i) =>
+    `<button class="option" onclick="selectAnswer(${i})" data-idx="${i}">
+      <span class="opt-letter">${L[i]}</span><span>${o}</span>
+    </button>`
+  ).join('');
+  document.getElementById('quiz-area').innerHTML = `
+    <div class="question-card">
+      <div class="q-number">Savol ${current+1} / ${questions.length}</div>
+      <div class="q-text">${q.q}</div>
+    </div>
+    <div class="options" id="options">${optsHTML}</div>
+    <div class="explanation" id="explanation"></div>
+    <button class="btn-next" id="btn-next" onclick="nextQuestion()">
+      ${current < questions.length-1 ? 'Keyingi savol →' : "Natijani ko'rish →"}
+    </button>
+  `;
+  document.getElementById('prog-text').textContent = `Savol ${current+1} / ${questions.length}`;
+  document.getElementById('prog-score').textContent = `Ball: ${score}`;
+  document.getElementById('progress-fill').style.width = ((current+1)/questions.length*100)+'%';
+}
+
+function selectAnswer(idx) {
+  if (answered) return;
+  answered = true;
+  const q = questions[current];
+  const opts = document.querySelectorAll('.option');
+  opts.forEach(o => o.disabled = true);
+  if (idx === q.correct) { opts[idx].classList.add('correct'); score++; }
+  else { opts[idx].classList.add('wrong'); opts[q.correct].classList.add('correct'); }
+  const exp = document.getElementById('explanation');
+  exp.innerHTML = q.explain;
+  exp.classList.add('show');
+  document.getElementById('prog-score').textContent = `Ball: ${score}`;
+  document.getElementById('btn-next').classList.add('show');
+}
+
+function nextQuestion() {
+  current++;
+  if (current >= questions.length) showResult();
+  else renderQuestion();
+}
+
+function showResult() {
+  document.getElementById('quiz-area').style.display = 'none';
+  document.querySelector('.progress-bar').style.display = 'none';
+  document.querySelector('.progress-label').style.display = 'none';
+  const rs = document.getElementById('result-screen');
+  rs.classList.add('show');
+  document.getElementById('final-score').textContent = score + '/5';
+  const circ = 2 * Math.PI * 65;
+  setTimeout(() => {
+    document.getElementById('ring-fill').style.strokeDashoffset = circ - (circ * score/5);
+  }, 100);
+  const msgs = [
+    ['📚 O\'rganib boring!', 'AI — 21-asr asosiy texnologiyasi. Bu testni qayta urinib ko\'ring!'],
+    ['📖 Boshlanish yaxshi!', 'Asoslar mavjud. AI xavf va imkoniyatlari haqida ko\'proq o\'qing.'],
+    ['📖 Boshlanish yaxshi!', 'Asoslar mavjud. AI xavf va imkoniyatlari haqida ko\'proq o\'qing.'],
+    ['👍 Yaxshi natija!', 'Bir-ikki mavzuni chuqurroq o\'rganib chiqsangiz mukammal bo\'ladi.'],
+    ['⭐ Ajoyib!', 'Deyarli mukammal. AI sohasida bilimingiz yuqori darajada!'],
+    ['🏆 Mukammal natija!', 'Siz AI sohasida zo\'r bilimga egasiz. Kelajak texnologiyalari sizga yaqin!']
+  ];
+  document.getElementById('result-msg').textContent = msgs[score][0];
+  document.getElementById('result-sub').textContent = msgs[score][1];
+}
+
+function restartQuiz() {
+  current = 0; score = 0;
+  document.getElementById('result-screen').classList.remove('show');
+  document.getElementById('quiz-area').style.display = '';
+  document.querySelector('.progress-bar').style.display = '';
+  document.querySelector('.progress-label').style.display = '';
+  renderQuestion();
+}
+
+renderQuestion();
+</script>
+</body>
+</html>
